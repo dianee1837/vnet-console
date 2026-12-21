@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: vnet-relay
+    runtime: go
+    plan: free
+    buildCommand: go build -o server .
+    startCommand: ./server
+    envVars:
+      - key: VNET_TOKEN
+        sync: false

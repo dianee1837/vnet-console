@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>虚拟网总控台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23141b30'/%3E%3Cpath d='M32 16 16 48h32z' fill='none' stroke='%235b8cff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='16' r='5' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='48' r='5' fill='%23dfe8ff'/%3E%3Ccircle cx='48' cy='48' r='5' fill='%23dfe8ff'/%3E%3Ccircle cx='32' cy='32' r='2.6' fill='%235b8cff'/%3E%3C/svg%3E">
+<script>
+/* 运行平台：网页 / Windows 桌面版 / 安卓 APP / macOS APP */
+(function(){
+  var ua=navigator.userAgent||"";
+  var shell=window.__SHELL__||null;
+  var p=(shell&&shell.platform)?shell.platform:(/Android/i.test(ua)?"android":(/Windows/i.test(ua)?"windows":(/Macintosh|Mac OS X/i.test(ua)?"mac":"other")));
+  window.PLAT=p;
+  window.__SHELL__=shell||{app:false,platform:p};
+  document.documentElement.setAttribute("data-plat",p);
+})();
+</script>
+<style>
+  :root{
+    --bg:#0d1220; --panel:#151d2e; --panel2:#1c2740; --line:#2b3a58;
+    --txt:#e7edf9; --muted:#93a3c0; --accent:#5b8cff; --accent2:#3d6fe0;
+    --ok:#31c67a; --warn:#e6b13c; --danger:#ef6060; --p2p:#31c67a; --relay:#e6b13c;
+    --host:#f0c04a; --member:#7d8aa3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.55}
+  button{font-family:inherit;cursor:pointer}
+  a{color:var(--accent)}
+  .hidden{display:none !important}
+  input,textarea,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 11px;font-size:13px;outline:none;width:100%}
+  input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+  textarea{font-family:"SF Mono",Consolas,monospace;line-height:1.5;resize:vertical}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 15px;font-weight:600;font-size:13px}
+  .btn:hover{background:var(--accent2)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  .btn.ghost:hover{border-color:var(--accent)}
+  .btn.ok{background:var(--ok)} .btn.danger{background:var(--danger)}
+  .btn.sm{padding:6px 10px;font-size:12px}
+
+  header{display:flex;align-items:center;gap:14px;padding:11px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header .logo{font-weight:800;font-size:17px;letter-spacing:.3px}
+  header .logo small{font-weight:500;color:var(--muted);font-size:11px;margin-left:6px}
+  header .spacer{flex:1}
+  .rolebox{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px}
+  .rolebox button{background:none;border:none;color:var(--muted);padding:7px 14px;border-radius:7px;font-size:13px;font-weight:600}
+  .rolebox button.on.host{background:rgba(240,192,74,.16);color:var(--host)}
+  .rolebox button.on.member{background:rgba(125,138,163,.2);color:var(--txt)}
+  .chip{font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+  .chip.on{color:var(--ok);border-color:rgba(49,198,122,.45);background:rgba(49,198,122,.1)}
+  .chip.off{color:var(--danger);border-color:rgba(239,96,96,.4)}
+
+  .shell{display:flex;min-height:calc(100vh - 56px)}
+  nav{width:186px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);padding:12px 8px}
+  nav button{display:block;width:100%;text-align:left;background:none;border:none;color:var(--muted);padding:11px 13px;border-radius:8px;font-size:13px;margin-bottom:3px}
+  nav button:hover{background:var(--panel2);color:var(--txt)}
+  nav button.on{background:var(--panel2);color:var(--txt);font-weight:700;border-left:3px solid var(--accent);padding-left:10px}
+  main{flex:1;min-width:0;padding:18px 22px 60px;max-width:1180px}
+  .panel{display:none} .panel.on{display:block}
+  h2{margin:0 0 4px;font-size:20px}
+  h3{margin:20px 0 8px;font-size:15px;color:var(--txt)}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  .card.flash{border-color:rgba(91,140,255,.5);background:linear-gradient(180deg,rgba(91,140,255,.08),var(--panel))}
+  .grid{display:grid;gap:12px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .field{margin-bottom:11px}
+  .field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .row .grow{flex:1;min-width:120px}
+  .hint{color:var(--muted);font-size:12px}
+  .note{background:rgba(91,140,255,.08);border:1px solid rgba(91,140,255,.3);color:#cfe0ff;border-radius:9px;padding:11px 13px;font-size:12.5px;margin:10px 0}
+  .note.warn{background:rgba(230,177,60,.08);border-color:rgba(230,177,60,.35);color:#ffdda0}
+  .note.ok{background:rgba(49,198,122,.08);border-color:rgba(49,198,122,.35);color:#a9f0cb}
+  .note.danger{background:rgba(239,96,96,.08);border-color:rgba(239,96,96,.35);color:#ffb3b3}
+  code,.mono{font-family:"SF Mono",Consolas,monospace;font-size:12.5px}
+  code{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:2px 6px;color:#cfe0ff}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .pill{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:700}
+  .pill.p2p{background:rgba(49,198,122,.15);color:var(--p2p)}
+  .pill.relay{background:rgba(230,177,60,.15);color:var(--relay)}
+  .pill.agent{background:rgba(91,140,255,.15);color:#9db8ff}
+  .pill.mcp{background:rgba(240,192,74,.15);color:var(--host)}
+  .pill.view{background:rgba(125,138,163,.18);color:#b9c4d8}
+  .out{background:#0a0f1b;border:1px solid var(--line);border-radius:8px;padding:11px;min-height:150px;max-height:340px;overflow:auto;font-family:"SF Mono",Consolas,monospace;font-size:12px;white-space:pre-wrap;word-break:break-all;color:#cfe0ff}
+  .step{display:flex;gap:10px;align-items:flex-start;margin:9px 0}
+  .step .n{background:var(--accent);color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+  .tabs-mini{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap}
+  .tabs-mini button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:6px 11px;border-radius:7px;font-size:12px}
+  .tabs-mini button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  #log{height:120px;overflow:auto;font-size:11.5px}
+  .copybox{position:relative}
+  .divider{height:1px;background:var(--line);margin:16px 0}
+  .bigbtn{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:13px 15px;color:var(--txt)}
+  .bigbtn:hover{border-color:var(--accent)}
+  .bigbtn .ic{font-size:20px}
+  .bigbtn b{display:block;font-size:13.5px}
+  .bigbtn span{display:block;color:var(--muted);font-size:12px}
+  @media(max-width:820px){
+    .g2,.g3{grid-template-columns:1fr}
+    nav{width:100%;display:flex;overflow:auto;padding:8px 8px 2px;border-right:none;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+    nav button{width:auto;white-space:nowrap;margin-bottom:0;padding:9px 12px}
+    nav button.on{border-left:none;border-bottom:3px solid var(--accent);border-radius:8px 8px 0 0;padding-left:12px}
+    .shell{flex-direction:column;min-height:auto}
+    header{padding:8px 12px;gap:8px}
+    header .logo{font-size:15px}
+    header .logo small{display:none}
+    .rolebox button{padding:6px 10px;font-size:12px}
+    .chip{font-size:10px;padding:3px 8px}
+    main{padding:14px 12px 40px}
+    h2{font-size:18px}
+    .card{padding:13px}
+    .bigbtn{padding:12px}
+    pre,code{word-break:break-all}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">虚拟网总控台 <small>v1.0 · 一个界面管全部</small></div>
+  <div class="rolebox">
+    <button id="roleHost" class="host on">我是主任</button>
+    <button id="roleMember" class="member">我是成员</button>
+  </div>
+  <span class="chip off" id="chipSignal">信令未连接</span>
+  <span class="chip" id="chipId">节点 ID: -</span>
+  <div class="spacer"></div>
+  <button class="btn sm" id="btnConnect">连接信令</button>
+  <button class="btn sm ghost hidden" id="btnDisconnect">断开</button>
+</header>
+
+<div class="shell">
+  <nav>
+    <button data-p="overview" class="on">总览 / 快速开始</button>
+    <button data-p="remote" class="host-only">远程控制</button>
+    <button data-p="screen" class="host-only">屏幕控制</button>
+    <button data-p="peers">在线节点</button>
+    <button data-p="vnet">虚拟网 L2/L3</button>
+    <button data-p="ai" class="host-only">AI 接入</button>
+    <button data-p="server">服务器设置</button>
+    <button data-p="log">日志 / 自检</button>
+  </nav>
+
+  <main>
+    <!-- ============ 总览 ============ -->
+    <section class="panel on" id="p-overview">
+      <h2>总览</h2>
+      <p class="sub">软件已内置一个免费公网服务器地址，打开就能连；也可以本机一键启动，或用你已有的 Tailscale。</p>
+
+      <div class="card flash" id="serverNotReady">
+        <h3 style="margin-top:0">服务器还没好？三条路，按快慢选</h3>
+        <div class="grid g3">
+          <button class="bigbtn" id="goLocal">
+            <span class="ic">⚡</span><span><b>1. 本机立即用（推荐）</b><span>双击 .command，同 WiFi / Tailscale 直连</span></span>
+          </button>
+          <button class="bigbtn" id="goTailscale">
+            <span class="ic">🌐</span><span><b>2. 用现有 Tailscale</b><span>把 Tailscale IP 当信令地址，跨网也能连</span></span>
+          </button>
+          <button class="bigbtn" id="goHF">
+            <span class="ic">☁️</span><span><b>3. 公网服务器</b><span>Cloudflare 免费层，或把你已有的 HF 变成公共连接节点</span></span>
+          </button>
+        </div>
+        <div class="note" id="localTip">本机信令：“服务器”页有一键启动脚本，启动后把地址填到下面即可。</div>
+        <div class="note ok" id="freeServerTip">
+          <b>你的永久免费公网服务器已在线</b>（你自己的 Cloudflare 账号）：<br>
+          <code>wss://vnet-console-free.dianee-vnet.workers.dev/ws</code><br>
+          token：<code>d3616102c1f16d357048ae01</code><br>
+          <span class="hint">免费额度 10 万请求/天；数据开 P2P 直连时不过服务器，几乎不占额度。</span>
+        </div>
+        <div class="row"><button class="btn sm" id="btnFillFreeServer">一键填入免费公网服务器</button></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">连接配置</h3>
+        <div class="grid g2">
+          <div class="field"><label>信令服务器地址（ws:// 或 wss://）</label><input id="cfgSignal" placeholder="ws://127.0.0.1:7860/ws"></div>
+          <div class="field"><label>token（所有设备必须一致）</label><input id="cfgToken" placeholder="同一串密码"></div>
+          <div class="field"><label>我的名字</label><input id="cfgName" placeholder="主任机"></div>
+          <div class="field"><label>可选：TURN 地址（对称 NAT / 校园网打洞失败才填）</label><input id="cfgTurn" placeholder="turn:host:3478"></div>
+          <div class="field"><label>TURN 用户名</label><input id="cfgTurnUser" placeholder=""></div>
+          <div class="field"><label>TURN 密码</label><input id="cfgTurnPass" placeholder=""></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnConnect2">连接</button>
+          <button class="btn ghost" id="btnSave">保存配置</button>
+          <span class="hint">配置只存本机浏览器，不会上传。</span>
+        </div>
+      </div>
+
+      <div class="card host-only">
+        <h3 style="margin-top:0">📡 局域网扫描成员（主任用，同一 WiFi）</h3>
+        <div class="note">成员电脑在该 WiFi 下运行被控端后，点扫描即可自动发现，<b>不用手填 IP / token</b>。点成员行的「连接」自动连上。</div>
+        <div class="row" style="margin:8px 0">
+          <button class="btn sm" id="btnLanScan">扫描局域网成员</button>
+          <span class="hint" id="lanScanHint"></span>
+        </div>
+        <div id="lanScanResult"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">身份说明</h3>
+        <div class="grid g2">
+          <div class="note ok" id="hostDesc"><b>我是主任</b>：本机就是控制台，能列出所有被控电脑，执行命令、读写文件、测速。点右上角切换。</div>
+          <div class="note" id="memberDesc"><b>我是成员</b>：只能看在线节点。想让主任控制你的电脑，在你的电脑上运行 agent 命令（见“在线节点”页）。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 远程控制 ============ -->
+    <section class="panel" id="p-remote">
+      <h2>远程控制</h2>
+      <p class="sub">P2P 直连时不经服务器、不损失网速；打洞失败自动走中继。先连接信令，再选目标电脑。</p>
+      <div class="card">
+        <div class="field"><label>目标电脑</label><select id="selTarget"></select></div>
+        <div class="grid g2">
+          <div class="field"><label>命令（程序名或完整路径）</label><input id="exCmd" placeholder="ls  /  uname  /  C:\\Windows\\System32\\ipconfig.exe"></div>
+          <div class="field"><label>参数（空格分隔，支持引号）</label><input id="exArgs" placeholder="-la"></div>
+        </div>
+        <div class="field"><label>超时（秒，最大 600）</label><input id="exTimeout" type="number" value="60" style="width:120px"></div>
+        <div class="row">
+          <button class="btn" id="btnExec">执行命令</button>
+          <button class="btn ghost sm" data-quick="sysinfo">系统信息</button>
+          <button class="btn ghost sm" data-quick="list">列目录</button>
+          <button class="btn ghost sm" data-quick="read">读文件</button>
+          <button class="btn ghost sm" data-quick="ping">Ping</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">文件操作</h3>
+        <div class="grid g2">
+          <div class="field"><label>路径</label><input id="filePath" placeholder="/tmp/a.txt 或 C:\\Users\\x\\a.txt"></div>
+          <div class="field"><label>写入内容（写文件时用）</label><input id="fileContent" placeholder="hello"></div>
+        </div>
+        <div class="row">
+          <button class="btn sm" id="btnList">列目录</button>
+          <button class="btn sm" id="btnRead">读文件</button>
+          <button class="btn sm" id="btnWrite">写文件</button>
+          <label class="hint"><input type="checkbox" id="fileAppend" style="width:auto"> 追加</label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="margin-bottom:8px"><b>输出</b><div class="spacer"></div><button class="btn ghost sm" id="btnClearOut">清空</button></div>
+        <div class="out" id="execOut">（等待执行…）</div>
+      </div>
+    </section>
+
+    <!-- ============ 屏幕控制 ============ -->
+    <section class="panel" id="p-screen">
+      <h2>屏幕控制</h2>
+      <p class="sub">像向日葵/ToDesk 一样：看到对方屏幕，鼠标键盘直接操作。画面走 P2P 直连，不经过服务器。</p>
+      <div class="card">
+        <div class="row">
+          <select id="scrTarget" style="flex:1;min-width:180px"></select>
+          <button class="btn" id="btnScrStart">开始观看</button>
+          <button class="btn ghost hidden" id="btnScrStop">断开</button>
+          <span id="scrStat" class="hint"></span>
+        </div>
+        <div class="row" style="margin-top:8px;align-items:center">
+          <label class="hint">帧率 <input id="scrFps" type="number" value="3" min="1" max="10" style="width:56px"></label>
+          <label class="hint">画质 <input id="scrQ" type="number" value="60" min="20" max="95" style="width:56px"></label>
+          <label class="hint">缩放 <input id="scrScale" type="number" value="0.5" min="0.1" max="1" step="0.1" style="width:64px"></label>
+          <button class="btn sm" id="btnScrFull">全屏</button>
+        </div>
+        <div class="note" id="scrTip">被控端首次使用要授权（只在被控电脑上弹一次）：macOS → 系统设置 → 隐私与安全性 → 「屏幕录制」和「辅助功能」，允许后重启 agent。Linux 需装 scrot+xdotool；Windows 免装。</div>
+      </div>
+      <div class="card">
+        <div id="scrWrap" tabindex="0" style="position:relative;text-align:center;background:#000;min-height:300px;outline:none;cursor:crosshair">
+          <img id="scrImg" alt="" style="max-width:100%;display:none;user-select:none" draggable="false">
+          <div id="scrEmpty" style="color:#9aa;padding:80px 20px">未连接。选择目标电脑，点「开始观看」。<br><span class="hint">点击画面后键盘生效；滚轮=滚动，双击=双击，右键=右键。</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 节点 ============ -->
+    <section class="panel" id="p-peers">
+      <h2>在线节点</h2>
+      <p class="sub">agent = 被控电脑；mcp = 主任控制台（本机浏览器）；view = 只读观察者。</p>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px"><button class="btn ghost sm" id="btnRefreshPeers">刷新</button><span class="hint" id="peerCount">0 个节点</span></div>
+        <table><thead><tr><th>名字</th><th>角色</th><th>系统</th><th>链路</th><th>ID</th><th>操作</th></tr></thead><tbody id="peerBody"></tbody></table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">成员：把这条命令发给你朋友，在他电脑上跑</h3>
+        <div class="note warn">他跑起来后，你在“在线节点”里就能看到他；你点“远程控制”即可操作他的电脑。token 必须与本机一致。</div>
+        <div class="field"><label>平台</label><select id="memberPlat">
+          <option value="mac-arm64">Mac（M1/M2/M3/M4）</option>
+          <option value="mac-intel">Mac（Intel）</option>
+          <option value="linux-amd64">Linux x86_64</option>
+          <option value="windows-amd64.exe">Windows x86_64</option>
+        </select></div>
+        <textarea id="agentCmd" rows="4" readonly></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="btnCopyAgent">复制 agent 命令</button></div>
+      </div>
+    </section>
+
+    <!-- ============ vnet ============ -->
+    <section class="panel" id="p-vnet">
+      <h2>虚拟网 L2/L3</h2>
+      <p class="sub">电脑上建 TAP（真二层，ARP/广播/局域网游戏房间发现都能用），Mac 用 utun（三层），服务端做 L2↔L3 桥接。</p>
+      <div class="card">
+        <h3 style="margin-top:0">IP / MAC 分配表（自己维护，别冲突）</h3>
+        <table><thead><tr><th>设备</th><th>IP</th><th>MAC（L2 电脑必填）</th></tr></thead><tbody>
+          <tr><td>网关（服务端代答）</td><td>10.66.0.1</td><td>02:00:00:00:00:01</td></tr>
+          <tr><td>电脑 A</td><td>10.66.0.2</td><td>02:00:00:00:00:02</td></tr>
+          <tr><td>电脑 B</td><td>10.66.0.3</td><td>02:00:00:00:00:03</td></tr>
+          <tr><td>手机（Termux）</td><td>10.66.0.11</td><td>不用</td></tr>
+          <tr><td>Mac（utun/L3）</td><td>10.66.0.12</td><td>不用</td></tr>
+        </tbody></table>
+        <div class="note">每人一个唯一 IP；Linux/Windows 的 L2 电脑还要唯一 MAC（<code>02:</code> 开头，别和真实网卡重复）。Mac/手机不用 MAC。</div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">客户端命令生成器</h3>
+        <div class="grid g3">
+          <div class="field"><label>平台</label><select id="vPlat">
+            <option value="mac-arm64">Mac arm64（utun）</option>
+            <option value="mac-intel">Mac Intel（utun）</option>
+            <option value="linux-amd64">Linux（TAP）</option>
+            <option value="windows-amd64.exe">Windows（TAP）</option>
+          </select></div>
+          <div class="field"><label>本机虚拟 IP</label><input id="vIp" value="10.66.0.2"></div>
+          <div class="field"><label>MAC（Linux/Windows）</label><input id="vMac" value="02:00:00:00:00:02"></div>
+          <div class="field"><label>服务器地址（P2P 时填 controlnet 信令 /ws）</label><input id="vServer" placeholder="wss://vnet.你的域名/ws"></div>
+          <div class="field"><label>token</label><input id="vToken" placeholder="和服务器一致"></div>
+          <div class="field"><label>MTU</label><input id="vMtu" type="number" value="1500"></div>
+          <div class="field"><label>数据面模式</label><label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="vP2P" type="checkbox"> 启用 P2P 直连（推荐）</label></div>
+        </div>
+        <div class="note ok">勾选 P2P 后：二层帧 / 三层包在<b>相同模式</b>的节点之间直接点对点传输，不经过服务器，<b>不损失网速</b>；只有打洞失败或 Mac(L3) ↔ Linux/Windows(L2) 混合时才经服务器中继。服务器地址这时填 <code>wss://你的节点/ws</code>。</div>
+        <textarea id="vCmd" rows="4" readonly></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="btnCopyVnet">复制客户端命令</button></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">服务端（vnet-relay）</h3>
+        <div class="note">vnet 中继和 controlnet 信令是<b>两个不同服务</b>，可以部署在同一台机器不同端口。vnet 中继负责二层帧转发、ARP 代答、L2↔L3 桥接。</div>
+        <textarea id="vServerCmd" rows="3" readonly></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="btnCopyVserver">复制服务端命令</button></div>
+      </div>
+    </section>
+
+    <!-- ============ AI 接入 ============ -->
+    <section class="panel" id="p-ai">
+      <h2>AI 接入</h2>
+      <p class="sub">让你的 AI（TRAE / Cursor / Claude / 任何支持 MCP 的智能体）通过 MCP 直接控制整个虚拟网：列电脑、执行命令、读写文件、看屏幕、看链路、拉新电脑入网。</p>
+      <div class="card">
+        <h3 style="margin-top:0">第 1 步：复制 MCP 配置</h3>
+        <div class="field"><label>controlnet 程序完整路径</label><input id="aiBin"></div>
+        <textarea id="aiCfg" rows="10" readonly></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sm" id="btnCopyAi">复制配置</button>
+          <span class="hint">粘到 TRAE 的 MCP 设置（或 Cursor 的 mcp.json / Claude Desktop 的配置）里，重启 AI 即生效。</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">第 2 步：AI 能用的 8 个工具</h3>
+        <table><thead><tr><th>工具</th><th>作用</th></tr></thead><tbody>
+          <tr><td><code>net_list_peers</code></td><td>列出网内所有在线电脑（名称/系统/链路）</td></tr>
+          <tr><td><code>net_exec</code></td><td>在指定电脑执行命令，拿回输出</td></tr>
+          <tr><td><code>net_read_file</code></td><td>读指定电脑上的文件</td></tr>
+          <tr><td><code>net_write_file</code></td><td>在指定电脑写/追加文件（自动建目录）</td></tr>
+          <tr><td><code>net_list_dir</code></td><td>列指定电脑的目录</td></tr>
+          <tr><td><code>net_ping</code></td><td>测电脑是否在线、走 P2P 还是中继</td></tr>
+          <tr><td><code>net_sysinfo</code></td><td>查指定电脑的系统/CPU/内存/磁盘信息</td></tr>
+          <tr><td><code>net_agent_cmd</code></td><td>生成把新电脑拉进网的启动命令</td></tr>
+          <tr><td><code>net_screenshot</code></td><td>截取指定电脑屏幕画面，保存为图片文件供 AI 查看</td></tr>
+        </tbody></table>
+        <div class="note">对 AI 直接说人话即可，例如：「列出网里在线的电脑」「在我的游戏电脑上跑 ls -la ~/Downloads」「给新电脑生成 mac arm64 的接入命令，虚拟 IP 10.66.0.4」。第一次使用 AI 可能弹「是否信任此工具」，点允许。</div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">注意</h3>
+        <div class="note">MCP 走的是和这个界面<b>同一个信令服务器、同一批电脑</b>——AI 在这边看到的节点和你在这里看到的完全一致。AI 能对网内电脑执行任意命令，请只给自己的 AI 用、token 别外泄。</div>
+      </div>
+    </section>
+
+    <!-- ============ 服务器 ============ -->
+    <section class="panel" id="p-server">
+      <h2>服务器设置</h2>
+      <p class="sub">服务器没好没关系：本机一键启动就能马上联；跨网用 Tailscale；要公网服务器可用 Cloudflare 免费层，也可以把你已有的 Hugging Face 空间变成公共连接节点（不用打洞）。</p>
+      <div class="card flash">
+        <h3 style="margin-top:0">方案 A：本机一键启动（现在就能用）</h3>
+        <div class="step"><div class="n">1</div><div>双击本目录的 <code>启动本机服务器.command</code>（Mac 若提示无法打开，右键 → 打开）。</div></div>
+        <div class="step"><div class="n">2</div><div>终端会显示 token、局域网 IP、Tailscale IP，以及两个地址：<br><code>ws://局域网IP:7860/ws</code>（controlnet 信令 / P2P 模式的 vnet 地址） 和 <code>ws://局域网IP:7861/ws</code>（vnet 中继）。</div></div>
+        <div class="step"><div class="n">3</div><div>把信令地址填回“总览”页，点连接。朋友在同一 WiFi 用局域网 IP；跨网用 Tailscale IP。</div></div>
+        <div class="note ok">这是你自己写的服务器、跑在你自己电脑上，不依赖任何第三方。窗口别关，关了就下线。</div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">方案 B：用现有 Tailscale（跨网最省事）</h3>
+        <div class="field"><label>你的 Tailscale IP（终端执行 <code>tailscale ip -4</code> 可查）</label><input id="tsIp" placeholder="100.x.y.z"></div>
+        <div class="row">
+          <button class="btn sm" id="btnFillTs">填入为信令地址</button>
+          <span class="hint">朋友也装 Tailscale 并登录同一账号，填 <code>ws://你的TailscaleIP:7860/ws</code> 即可。Tailscale 自带加密和打洞。</span>
+        </div>
+      </div>
+      <div class="card flash">
+        <h3 style="margin-top:0">方案 C：Cloudflare 免费云服务器（推荐 · 不用信用卡）</h3>
+        <div class="note warn">Hugging Face 现在免费账号已经不能建 Docker Space（要 PRO $9/月）。所以我改用 Cloudflare Workers 免费层：10 万请求/天、常驻、不用信用卡。</div>
+        <div class="step"><div class="n">1</div><div>双击本目录的 <code>部署免费服务器.command</code>，浏览器会打开 Cloudflare 登录/注册页（免费）。</div></div>
+        <div class="step"><div class="n">2</div><div>登录后脚本自动部署，终端输出一个 <code>https://xxx.workers.dev</code> 地址。</div></div>
+        <div class="step"><div class="n">3</div><div>把信令地址填成 <code>wss://xxx.workers.dev/ws</code>；vnet 勾选 P2P 时也用这个 <code>/ws</code>，不勾 P2P 才填 <code>wss://xxx.workers.dev/vnet/ws</code>。</div></div>
+        <div class="step"><div class="n">4</div><div>token 用代码里的默认值 <code>d3616102c1f16d357048ae01</code>，或部署后在 Cloudflare Worker 的 Settings → Variables 里改 <code>VNET_TOKEN</code>（所有设备必须一致）。</div></div>
+        <div class="note warn" id="claimTip">
+          <b>当前已部署好的临时服务器：</b><br>
+          地址：<code>wss://vnet-console-free.dianee-vnet.workers.dev/ws</code><br>
+          token：<code>d3616102c1f16d357048ae01</code><br>
+          领取链接（60 分钟内有效，点开登录 Cloudflare 领取，免费）：<br>
+          <a href="https://dash.cloudflare.com/claim-preview?claimToken=Jkxmmdm2a7dA2pVDd0PZsRCBhdgjNCd-rO-6TM2f8_o" target="_blank">点这里领取服务器</a>
+        </div>
+        <div class="note ok">P2P 直连建立后不经过服务器，不怕休眠/限流；只有打洞失败时才走免费中继。</div>
+      </div>
+      <div class="card flash" id="hfNodeCard">
+        <h3 style="margin-top:0">方案 D：你的 Hugging Face 公共连接节点（不用打洞）</h3>
+        <div class="note ok">把这个 Space 当成公网“总路口”：所有电脑都连它。WebRTC 能直连仍直连（更快）；打洞失败就自动经它中继，因此完全不依赖打洞。vnet 的二层帧 / 三层包也经它转发。</div>
+        <div class="note warn">Hugging Face 免费个人账号不能建常驻 Docker Space（官方要 PRO）。如果你已有 HF PRO / 付费资源，用这个方案；否则用上面的 Cloudflare 免费服务器。</div>
+        <div class="step"><div class="n">1</div><div>双击 <code>打开HF部署页面.command</code>（会自动打开 HF 新建页和要上传的文件夹）。New Space → SDK 选 <b>Docker</b> → 把打开的文件夹里<b>全部内容</b>上传：<code>Dockerfile / go.mod / proxy.go / start.sh / controlnet/ / vnet-server/</code>。</div></div>
+        <div class="step"><div class="n">2</div><div>Space → Settings → Variables and secrets → New secret：名称 <code>VNET_TOKEN</code>，值设成一串密码（所有设备必须一致）。</div></div>
+        <div class="step"><div class="n">3</div><div>构建变绿后，信令地址 = <code>wss://用户名-空间名.hf.space/ws</code>；vnet 勾选 P2P 时也用这个 <code>/ws</code>（数据直连不减网速），不勾 P2P 才填 <code>wss://用户名-空间名.hf.space/vnet/ws</code>。</div></div>
+        <div class="field"><label>你的 HF Space 域名（例：<code>用户名-空间名.hf.space</code>）</label><input id="hfHost" placeholder="用户名-空间名.hf.space"></div>
+        <div class="field"><label>这个 Space 的 VNET_TOKEN（和 Secret 一致）</label><input id="hfToken" placeholder="留空则用当前 token"></div>
+        <div class="row"><button class="btn sm" id="btnFillHF">填入为 HF 公共节点</button><span class="hint">填完后回“总览”点连接；成员电脑的 agent 也用同一个地址。</span></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">TURN（对称 NAT / 校园网打洞失败才需要）</h3>
+        <div class="note">打洞失败会自动走中继（能用但速度受服务器限制）。想要也快就填 TURN，所有节点用同一组。</div>
+        <div class="hint">在“总览”页填 TURN 地址/用户名/密码即可，浏览器和 Go agent 都支持。</div>
+      </div>
+    </section>
+
+    <!-- ============ 日志 ============ -->
+    <section class="panel" id="p-log">
+      <h2>日志 / 自检</h2>
+      <p class="sub">连接、链路、RPC 都记在这里。排障时先看这里。</p>
+      <div class="card">
+        <div class="row" style="margin-bottom:8px"><button class="btn ghost sm" id="btnSelfCheck">自检</button><button class="btn ghost sm" id="btnClearLog">清空日志</button></div>
+        <div class="out" id="log"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">自检会告诉你</h3>
+        <div class="hint">• 信令是否连通　• 拿到几个 ICE 候选　• 到每个 agent 是 P2P 还是中继　• 最近一次 RPC 是否成功</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const CFG_KEY = "vnet_console_cfg_v1";
+  const ROLE_KEY = "vnet_console_role_v1";
+  const CHUNK = 40000;
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  const S = {
+    ws:null, id:"", role:"mcp", peers:[], manualClose:false,
+    links:new Map(), pending:new Map(), chunks:new Map(),
+    cfg:{signal:"",token:"",name:"主任机",turn:"",turnUser:"",turnPass:""},
+    stats:{rpcOk:0,rpcFail:0}
+  };
+
+  function log(s){
+    const el=$("log"); const t=new Date().toTimeString().slice(0,8);
+    el.textContent += "["+t+"] "+s+"\n";
+    el.scrollTop=el.scrollHeight;
+  }
+  function toast(s){ log(s); }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function randHex(n){ const a=new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map(x=>x.toString(16).padStart(2,"0")).join(""); }
+  function bytesToB64(u){ let s=""; for(let i=0;i<u.length;i+=8192){ s+=String.fromCharCode.apply(null,u.subarray(i,i+8192)); } return btoa(s); }
+  function b64ToBytes(b){ const s=atob(b); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
+  function toBytes(d){
+    if(typeof d==="string") return enc.encode(d);
+    if(d instanceof ArrayBuffer) return new Uint8Array(d);
+    if(ArrayBuffer.isView(d)) return new Uint8Array(d.buffer,d.byteOffset,d.byteLength);
+    return enc.encode(String(d));
+  }
+  function copy(text){
+    if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(()=>toast("已复制")); }
+    else { const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("已复制"); }
+  }
+  function loadCfg(){
+    try{ const j=JSON.parse(localStorage.getItem(CFG_KEY)||"null"); if(j) Object.assign(S.cfg,j); }catch(e){}
+    try{ S.role=localStorage.getItem(ROLE_KEY)||"mcp"; }catch(e){}
+  }
+  function saveCfg(){
+    try{ localStorage.setItem(CFG_KEY,JSON.stringify(S.cfg)); localStorage.setItem(ROLE_KEY,S.role); toast("配置已保存到本机"); }
+    catch(e){ toast("当前环境不保存配置，关闭软件后需重新填（不影响连接）"); }
+  }
+  function syncCfgInputs(){
+    $("cfgSignal").value=S.cfg.signal; $("cfgToken").value=S.cfg.token; $("cfgName").value=S.cfg.name;
+    $("cfgTurn").value=S.cfg.turn; $("cfgTurnUser").value=S.cfg.turnUser; $("cfgTurnPass").value=S.cfg.turnPass;
+    $("vToken").value=S.cfg.token; $("vServer").value=S.cfg.signal.replace(/\/ws$/,"/ws");
+  }
+  function readCfgInputs(){
+    S.cfg.signal=$("cfgSignal").value.trim(); S.cfg.token=$("cfgToken").value.trim();
+    S.cfg.name=$("cfgName").value.trim()||"主任机";
+    S.cfg.turn=$("cfgTurn").value.trim(); S.cfg.turnUser=$("cfgTurnUser").value.trim(); S.cfg.turnPass=$("cfgTurnPass").value.trim();
+  }
+  function setRole(r){
+    S.role=r; try{localStorage.setItem(ROLE_KEY,r);}catch(e){}
+    $("roleHost").className="host"+(r==="mcp"?" on":"");
+    $("roleMember").className="member"+(r==="view"?" on":"");
+    document.querySelectorAll(".host-only").forEach(e=>e.classList.toggle("hidden",r!=="mcp"));
+    $("hostDesc").classList.toggle("hidden",r!=="mcp");
+    $("memberDesc").classList.toggle("hidden",r!=="view");
+    if($("p-"+(document.querySelector("nav button.on")||{}).dataset?.p)==="remote" && r!=="mcp"){
+      showPanel("peers");
+    }
+    toast("身份切换为："+(r==="mcp"?"我是主任（控制台）":"我是成员（只读）")+"；如已连接，请重新连接生效");
+    renderPeers(); renderAgentCmd();
+  }
+  function showPanel(p){
+    document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
+    document.querySelectorAll("section.panel").forEach(s=>s.classList.toggle("on",s.id==="p-"+p));
+    if(p==="peers"){ renderPeers(); renderAgentCmd(); }
+    if(p==="vnet") renderVnetCmd();
+    if(p==="ai") renderAiCfg();
+    if(p==="screen") scrFillTargets();
+  }
+
+  // ---------- 信令 ----------
+  function sendSig(m){ if(S.ws && S.ws.readyState===1) S.ws.send(JSON.stringify(m)); }
+  function setChip(on,text){ const c=$("chipSignal"); c.textContent=text; c.className="chip "+(on?"on":"off"); }
+  function connect(){
+    readCfgInputs(); saveCfg();
+    if(!S.cfg.signal){ toast("请先填信令服务器地址"); showPanel("overview"); return; }
+    if(!/^wss?:\/\//.test(S.cfg.signal)){ toast("地址必须以 ws:// 或 wss:// 开头"); return; }
+    if(S.ws) { try{S.ws.close();}catch(e){} }
+    S.manualClose=false;
+    let url=S.cfg.signal;
+    url += (url.indexOf("?")>=0?"&":"?")+"token="+encodeURIComponent(S.cfg.token);
+    toast("连接信令 "+url.replace(/token=[^&]*/,"token=***"));
+    let ws;
+    try{ ws=new WebSocket(url); }catch(e){ toast("WebSocket 创建失败："+e.message); return; }
+    S.ws=ws;
+    ws.onopen=()=>{
+      sendSig({t:"hello",name:S.cfg.name,role:S.role,os:"browser"});
+      setChip(false,"信令已连 · 注册中");
+      log("WebSocket 已打开，发送 hello role="+S.role);
+    };
+    ws.onmessage=e=>{ let m; try{m=JSON.parse(e.data);}catch(err){return;} handleSig(m); };
+    ws.onerror=e=>{ toast("WebSocket 错误（检查地址/token/端口）"); };
+    ws.onclose=()=>{
+      setChip(false,"信令已断开"); $("chipId").textContent="节点 ID: -";
+      S.id=""; S.links.clear(); S.peers=[]; renderPeers(); updateTargets();
+      $("btnConnect").classList.remove("hidden"); $("btnDisconnect").classList.add("hidden");
+      if(!S.manualClose){ const d=3000; toast("信令断开，"+d/1000+" 秒后自动重连"); setTimeout(()=>{ if(!S.manualClose) connect(); },d); }
+    };
+    $("btnConnect").classList.add("hidden"); $("btnDisconnect").classList.remove("hidden");
+  }
+  function disconnect(){
+    S.manualClose=true; if(S.ws) try{S.ws.close();}catch(e){}
+    toast("已手动断开"); $("btnConnect").classList.remove("hidden"); $("btnDisconnect").classList.add("hidden");
+  }
+  function handleSig(m){
+    switch(m.t){
+      case "welcome":
+        S.id=m.id; $("chipId").textContent="节点 ID: "+m.id.slice(0,10);
+        setChip(true,"信令已连接"); log("注册成功 id="+m.id);
+        updateRoster(m.peers||[]); break;
+      case "peers": updateRoster(m.peers||[]); break;
+      case "bye":
+        if(S.links.has(m.from)){ const l=S.links.get(m.from); try{l.pc.close();}catch(e){} S.links.delete(m.from); }
+        S.peers=S.peers.filter(p=>p.id!==m.from); renderPeers(); updateTargets(); break;
+      case "offer": handleOffer(m.from,m.data); break;
+      case "answer": handleAnswer(m.from,m.data); break;
+      case "candidate": handleCandidate(m.from,m.data); break;
+      case "relay": { const p=m.data&&m.data.payload; if(p) handleRPC(m.from,b64ToBytes(p)); break; }
+      case "error": toast("信令错误："+m.msg); break;
+      case "pong": break;
+    }
+  }
+  function updateRoster(list){
+    S.peers=list||[];
+    renderPeers(); updateTargets();
+    if(S.role==="mcp"){
+      S.peers.forEach(p=>{ if(p.role==="agent" && p.id!==S.id) ensureLink(p.id,true); });
+    }
+  }
+
+  function rtcConfig(){
+    const ice=[{urls:"stun:stun.qq.com:3478"},{urls:"stun:stun.miwifi.com:3478"}];
+    if(S.cfg.turn){ const o={urls:S.cfg.turn}; if(S.cfg.turnUser){ o.username=S.cfg.turnUser; o.credential=S.cfg.turnPass; } ice.push(o); }
+    return {iceServers:ice};
+  }
+  function ensureLink(id,initiate){
+    if(S.links.has(id)) return S.links.get(id);
+    let pc;
+    try{ pc=new RTCPeerConnection(rtcConfig()); }catch(e){ toast("创建 PeerConnection 失败："+e.message); return null; }
+    const l={pc,dc:null,open:false};
+    S.links.set(id,l);
+    pc.onicecandidate=e=>{ if(e.candidate) sendSig({t:"candidate",to:id,data:e.candidate.toJSON()}); };
+    pc.onconnectionstatechange=()=>{
+      if(pc.connectionState==="failed"||pc.connectionState==="closed"){ l.open=false; log("P2P "+id.slice(0,8)+" 状态 "+pc.connectionState+" → 走中继"); renderPeers(); }
+    };
+    pc.ondatachannel=e=>bindDC(id,l,e.channel);
+    if(initiate){
+      const dc=pc.createDataChannel("ctl");
+      bindDC(id,l,dc);
+      pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>{
+        sendSig({t:"offer",to:id,data:{sdp:pc.localDescription.sdp}});
+        log("向 "+id.slice(0,8)+" 发起 offer");
+      }).catch(e=>toast("createOffer 失败："+e.message));
+    }
+    return l;
+  }
+  function bindDC(id,l,dc){
+    l.dc=dc;
+    dc.binaryType="arraybuffer";
+    dc.onopen=()=>{ l.open=true; log("P2P 直连建立 "+id.slice(0,8)+"（不经过服务器）"); renderPeers(); };
+    dc.onclose=()=>{ l.open=false; if(SCR.active===id){ SCR.active=null; $("btnScrStart").classList.remove("hidden"); $("btnScrStop").classList.add("hidden"); $("scrImg").style.display="none"; $("scrEmpty").style.display=""; $("scrStat").textContent=""; log("屏幕控制目标已断开"); } renderPeers(); };
+    dc.onmessage=e=>handleRPC(id,e.data);
+  }
+  function handleOffer(from,data){
+    if(!data||!data.sdp) return;
+    let l=S.links.get(from); if(!l) l=ensureLink(from,false); if(!l||!l.pc) return;
+    l.pc.setRemoteDescription({type:"offer",sdp:data.sdp})
+      .then(()=>l.pc.createAnswer())
+      .then(a=>l.pc.setLocalDescription(a))
+      .then(()=>sendSig({t:"answer",to:from,data:{sdp:l.pc.localDescription.sdp}}))
+      .catch(e=>toast("answer 失败："+e.message));
+  }
+  function handleAnswer(from,data){
+    const l=S.links.get(from); if(!l||!l.pc||!data||!data.sdp) return;
+    l.pc.setRemoteDescription({type:"answer",sdp:data.sdp}).catch(e=>toast("setAnswer 失败："+e.message));
+  }
+  function handleCandidate(from,data){
+    const l=S.links.get(from); if(!l||!l.pc||!data) return;
+    l.pc.addIceCandidate(data).catch(()=>{});
+  }
+  function routeOf(id){ const l=S.links.get(id); return l&&l.open?"p2p":"relay"; }
+
+  // ---------- RPC ----------
+  function sendRaw(to,bytes){
+    const l=S.links.get(to);
+    if(l&&l.open&&l.dc&&l.dc.readyState==="open"){ l.dc.send(bytes); return; }
+    sendSig({t:"relay",to:to,data:{payload:bytesToB64(bytes)}});
+  }
+  function sendRPC(to,obj){
+    const full=enc.encode(JSON.stringify(obj));
+    if(full.length<=CHUNK){ sendRaw(to,full); return; }
+    const total=Math.ceil(full.length/CHUNK);
+    for(let i=0;i<total;i++){
+      const part=full.subarray(i*CHUNK,Math.min((i+1)*CHUNK,full.length));
+      sendRaw(to,enc.encode(JSON.stringify({t:"chunk",id:obj.id,seq:i,total:total,buf:bytesToB64(part)})));
+    }
+  }
+  async function handleRPC(from,data){
+    if(data&&typeof data.arrayBuffer==="function"){ try{ data=await data.arrayBuffer(); }catch(e){ return; } }
+    let bytes=toBytes(data);
+    let msg;
+    try{ msg=JSON.parse(dec.decode(bytes)); }catch(e){ return; }
+    if(msg.t==="chunk"){
+      if(msg.seq===undefined||msg.seq===null) msg.seq=0; // Go omitempty 会省略 seq:0
+      let c=S.chunks.get(msg.id);
+      if(!c){ c={parts:new Map(),total:msg.total}; S.chunks.set(msg.id,c); }
+      c.parts.set(msg.seq,b64ToBytes(msg.buf));
+      if(c.parts.size<c.total) return;
+      let all=new Uint8Array(c.parts.size?0:0), len=0;
+      for(let i=0;i<c.total;i++){ len+=(c.parts.get(i)||new Uint8Array(0)).length; }
+      all=new Uint8Array(len); let off=0;
+      for(let i=0;i<c.total;i++){ const p=c.parts.get(i)||new Uint8Array(0); all.set(p,off); off+=p.length; }
+      S.chunks.delete(msg.id);
+      try{ msg=JSON.parse(dec.decode(all)); }catch(e){ return; }
+    }
+    if(msg.t==="push"){
+      if(msg.m==="screen.frame"||msg.m==="screen.error") handleScreenFrame(from,msg.p);
+      return;
+    }
+    if(msg.t!=="resp") return;
+    const p=S.pending.get(msg.id);
+    if(p){ clearTimeout(p.timer); S.pending.delete(msg.id); p.resolve(msg); }
+  }
+  function call(to,method,params,timeoutSec){
+    const id=randHex(6); const sec=timeoutSec||60;
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{ S.pending.delete(id); S.stats.rpcFail++; reject(new Error("调用超时 "+method)); },sec*1000);
+      S.pending.set(id,{resolve,reject,timer});
+      sendRPC(to,{t:"req",id:id,m:method,p:params||{}});
+    });
+  }
+  function target(){ const v=$("selTarget").value; if(!v){ toast("请先连接并选目标电脑"); return null; } return v; }
+  function splitArgs(s){
+    const out=[]; let cur="",q=null;
+    for(let i=0;i<s.length;i++){
+      const c=s[i];
+      if(q){ if(c===q){ q=null; } else cur+=c; }
+      else if(c==='"'||c==="'"){ q=c; }
+      else if(/\s/.test(c)){ if(cur){ out.push(cur); cur=""; } }
+      else cur+=c;
+    }
+    if(cur) out.push(cur); return out;
+  }
+  function showOut(title,obj){
+    let s="===== "+title+" =====\n";
+    if(obj&&obj.ok===false){ s+="错误："+(obj.err||"未知错误")+"\n"; }
+    else if(obj&&obj.p){
+      if(typeof obj.p==="string") s+=obj.p;
+      else s+=JSON.stringify(obj.p,null,2);
+    } else s+=JSON.stringify(obj,null,2);
+    $("execOut").textContent=s;
+  }
+  function failOut(e){ S.stats.rpcFail++; showOut("调用失败",{ok:false,err:String(e&&e.message||e)}); }
+
+  async function doCall(method,params,timeout){
+    const t=target(); if(!t) return null;
+    $("execOut").textContent="执行中（链路："+routeOf(t)+"）…";
+    try{ const r=await call(t,method,params,timeout); S.stats.rpcOk++; return r; }
+    catch(e){ failOut(e); return null; }
+  }
+  function renderPeers(){
+    const body=$("peerBody"); body.innerHTML="";
+    if(!S.peers.length){ body.innerHTML="<tr><td colspan=6 style='color:var(--muted)'>暂无节点。连接信令后，被控电脑运行 agent 就会出现在这里。</td></tr>"; }
+    S.peers.forEach(p=>{
+      const tr=document.createElement("tr");
+      const isMe=p.id===S.id;
+      const route=p.role==="agent"?routeOf(p.id):"-";
+      const pill=route==="p2p"?'<span class="pill p2p">P2P 直连</span>':route==="relay"?'<span class="pill relay">中继</span>':'<span class="pill view">-</span>';
+      const rolePill='<span class="pill '+p.role+'">'+p.role+'</span>';
+      let act="-";
+      if(p.role==="agent"&&S.role==="mcp"&&!isMe){ act='<button class="btn ghost sm" data-goto="'+p.id+'">控制</button>'; }
+      tr.innerHTML="<td>"+(p.name||"未命名")+(isMe?"（我）":"")+"</td><td>"+rolePill+"</td><td>"+(p.os||"-")+"</td><td>"+pill+"</td><td class='mono'>"+p.id.slice(0,8)+"</td><td>"+act+"</td>";
+      body.appendChild(tr);
+    });
+    $("peerCount").textContent=S.peers.length+" 个节点";
+    body.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>{ $("selTarget").value=b.dataset.goto; showPanel("remote"); });
+  }
+  function updateTargets(){
+    const sel=$("selTarget"); const old=sel.value; sel.innerHTML="";
+    const agents=S.peers.filter(p=>p.role==="agent"&&p.id!==S.id);
+    if(!agents.length){ sel.innerHTML="<option value=''>（暂无被控电脑）</option>"; return; }
+    agents.forEach(p=>{ const o=document.createElement("option"); o.value=p.id; o.textContent=p.name+" ["+p.id.slice(0,6)+"]"; sel.appendChild(o); });
+    if(old&&agents.some(p=>p.id===old)) sel.value=old;
+  }
+  function renderAgentCmd(){
+    const url=S.cfg.signal||"ws://你的信令地址:7860/ws";
+    const bin=$("memberPlat").value;
+    let cmd="";
+    if(bin.indexOf("windows")>=0){
+      cmd="."+bin+" agent `\n  -signal \""+url+"\" `\n  -token \""+S.cfg.token+"\" `\n  -name 我的电脑";
+    } else {
+      cmd="chmod +x "+bin+" && ./"+bin+" agent \\\n  -signal \""+url+"\" \\\n  -token \""+S.cfg.token+"\" \\\n  -name 我的电脑";
+    }
+    $("agentCmd").value=cmd;
+  }
+  function renderVnetCmd(){
+    const plat=$("vPlat").value, ip=$("vIp").value.trim(), mac=$("vMac").value.trim();
+    const server=$("vServer").value.trim(), token=$("vToken").value.trim(), mtu=$("vMtu").value.trim()||"1500";
+    let extra="";
+    if(plat.indexOf("linux")>=0||plat.indexOf("windows")>=0) extra=" -mac \""+mac+"\"";
+    const p2p=$("vP2P").checked?" -p2p":"";
+    const cmd="./"+plat+" -server \""+server+"\" -token \""+token+"\" -ip \""+ip+"\""+extra+" -mtu "+mtu+p2p;
+    $("vCmd").value=cmd;
+    $("vServerCmd").value="./"+(plat.indexOf("mac-arm64")>=0?"vnet-relay-mac-arm64":"vnet-relay-mac-arm64")+" -addr :7861 -token \""+token+"\"";
+  }
+  function renderAiCfg(){
+    const bin=$("aiBin").value.trim()||"/Users/brucehe/WorkBuddy/2026-11-24-17-24-07/总控台/bin/controlnet-mac-arm64";
+    const sig=S.cfg.signal||"wss://vnet-console-free.dianee-vnet.workers.dev/ws";
+    const cfg={mcpServers:{controlnet:{command:bin,args:["mcp","-signal",sig,"-token",S.cfg.token||"d3616102c1f16d357048ae01","-name","主任机"]}}};
+    $("aiCfg").value=JSON.stringify(cfg,null,2);
+  }
+  // ---------- 屏幕控制 ----------
+  const SCR={active:null,frames:0,bytes:0,t0:0,sw:0,sh:0,moveTimer:0,pendMove:null};
+  function scrFillTargets(){
+    const sel=$("scrTarget"); if(!sel) return;
+    const cur=sel.value;
+    let list=S.peers.filter(p=>p.role==="agent");
+    const seen=new Set();
+    list=list.filter(p=>!seen.has(p.name)&&seen.add(p.name)); // 同名去重显示
+    sel.innerHTML=list.map(p=>`<option value="${p.id}">${p.name}（${p.os}）</option>`).join("")||'<option value="">（无被控电脑在线）</option>';
+    if(cur && list.some(p=>p.id===cur)) sel.value=cur;
+  }
+  function handleScreenFrame(from,p){
+    if(from!==SCR.active) return;
+    if(p.error){ $("scrStat").textContent="被控端错误："+p.error; return; }
+    const img=$("scrImg");
+    img.src="data:image/jpeg;base64,"+p.jpeg;
+    img.style.display=""; $("scrEmpty").style.display="none";
+    SCR.sw=p.sw||0; SCR.sh=p.sh||0; SCR.frames++; SCR.bytes+=p.jpeg.length*0.75;
+    const dt=Date.now()-SCR.t0;
+    if(dt>200) $("scrStat").textContent=`${(SCR.frames*1000/dt).toFixed(1)} 帧/秒 · ${(SCR.bytes/1024/(dt/1000)).toFixed(0)} KB/s · 画面 ${p.w}×${p.h}`;
+  }
+  async function startScreen(){
+    const id=$("scrTarget").value;
+    if(!id){ toast("没有在线被控电脑"); return; }
+    const fps=Math.min(10,Math.max(1,+$("scrFps").value||3));
+    const q=Math.min(95,Math.max(20,+$("scrQ").value||60));
+    const sc=Math.min(1,Math.max(0.1,+$("scrScale").value||0.5));
+    // 同名候选（agent 重启后可能残留旧条目），逐个尝试
+    const name=($("scrTarget").selectedOptions[0].textContent||"").split("（")[0];
+    const cands=[...new Set(S.peers.filter(pp=>pp.role==="agent"&&(pp.id===id||pp.name===name)).map(p=>p.id))];
+    let lastErr="超时";
+    for(const cid of cands){
+      try{
+        const r=await call(cid,"screen.start",{fps,quality:q,scale:sc},20);
+        if(r.ok){
+          SCR.active=cid; SCR.frames=0; SCR.bytes=0; SCR.t0=Date.now();
+          $("btnScrStart").classList.add("hidden"); $("btnScrStop").classList.remove("hidden");
+          log("屏幕控制已开始 "+cid.slice(0,8)+"（"+routeOf(cid)+"）");
+          return;
+        }
+        lastErr=r.err||"未知"; break; // 业务错误（如权限）不必换节点
+      }catch(e){ lastErr=e.message; }
+    }
+    toast("启动失败："+lastErr);
+  }
+  async function stopScreen(){
+    const id=SCR.active; SCR.active=null;
+    $("btnScrStart").classList.remove("hidden"); $("btnScrStop").classList.add("hidden");
+    $("scrImg").style.display="none"; $("scrEmpty").style.display="";
+    $("scrStat").textContent="";
+    if(id){ try{ await call(id,"screen.stop",{},5); }catch(e){} log("屏幕控制已断开"); }
+  }
+  function scrPos(e){
+    const r=$("scrImg").getBoundingClientRect();
+    return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))};
+  }
+  function scrInput(ev){
+    if(!SCR.active) return;
+    sendRPC(SCR.active,{t:"req",id:randHex(6),m:"screen.input",p:ev});
+  }
+  const KEYMAP={Enter:"enter"," ":"space",Tab:"tab",Escape:"escape",Backspace:"backspace",ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Home:"home",End:"end",PageUp:"pageup",PageDown:"pagedown",Delete:"delete"};
+  function normKey(e){ let k=e.key; if(k.length===1) return k.toLowerCase(); return KEYMAP[k]||k.toLowerCase(); }
+  function scrMods(e){ return {shift:e.shiftKey,ctrl:e.ctrlKey,alt:e.altKey,cmd:e.metaKey}; }
+  function bindScreenEvents(){
+    const wrap=$("scrWrap"), img=$("scrImg");
+    img.addEventListener("mousemove",e=>{
+      if(!SCR.active) return;
+      const p=scrPos(e);
+      SCR.pendMove={type:"move",x:p.x,y:p.y};
+      if(!SCR.moveTimer) SCR.moveTimer=setTimeout(()=>{ SCR.moveTimer=0; if(SCR.pendMove){ scrInput(SCR.pendMove); SCR.pendMove=null; } },60);
+    });
+    img.addEventListener("mousedown",e=>{ if(!SCR.active) return; e.preventDefault(); const p=scrPos(e); scrInput({type:"down",x:p.x,y:p.y,button:e.button===2?"right":e.button===1?"middle":"left"}); });
+    img.addEventListener("mouseup",e=>{ if(!SCR.active) return; const p=scrPos(e); scrInput({type:"up",x:p.x,y:p.y,button:e.button===2?"right":e.button===1?"middle":"left"}); });
+    img.addEventListener("dblclick",e=>{ if(!SCR.active) return; const p=scrPos(e); scrInput({type:"dblclick",x:p.x,y:p.y}); });
+    img.addEventListener("contextmenu",e=>e.preventDefault());
+    wrap.addEventListener("wheel",e=>{ if(!SCR.active) return; e.preventDefault(); const p=scrPos(e); scrInput({type:"wheel",x:p.x,y:p.y,dy:e.deltaY>0?-3:3}); },{passive:false});
+    wrap.addEventListener("keydown",e=>{ if(!SCR.active) return; if(e.key==="F5"||e.key==="F11"||e.key==="F12") return; e.preventDefault(); scrInput({type:"key",key:normKey(e),down:true,mods:scrMods(e)}); });
+    wrap.addEventListener("keyup",e=>{ if(!SCR.active) return; e.preventDefault(); scrInput({type:"key",key:normKey(e),down:false,mods:scrMods(e)}); });
+    wrap.addEventListener("click",()=>wrap.focus());
+  }
+
+  function selfCheck(){
+    log("===== 自检开始 =====");
+    log("信令配置："+(S.cfg.signal||"未填"));
+    log("角色："+S.role+" · 信令状态："+(S.ws&&S.ws.readyState===1?"已连":"未连"));
+    log("我的节点 ID："+(S.id||"-"));
+    log("节点数："+S.peers.length+" · agent 数："+S.peers.filter(p=>p.role==="agent").length);
+    S.peers.filter(p=>p.role==="agent").forEach(p=>log("  → "+p.name+" 链路="+(routeOf(p.id)==="p2p"?"P2P 直连":"中继（打洞未成功，可配 TURN）")));
+    log("RPC 成功 "+S.stats.rpcOk+" 次，失败 "+S.stats.rpcFail+" 次");
+    if(!S.cfg.token) log("警告：token 为空，所有设备必须填同一串");
+    log("===== 自检结束 =====");
+    showPanel("log");
+  }
+
+  // ---------- 事件绑定 ----------
+  document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showPanel(b.dataset.p));
+  $("roleHost").onclick=()=>setRole("mcp");
+  $("roleMember").onclick=()=>setRole("view");
+  $("btnConnect").onclick=connect; $("btnConnect2").onclick=connect;
+  $("btnDisconnect").onclick=disconnect; $("btnSave").onclick=()=>{ readCfgInputs(); saveCfg(); renderAgentCmd(); };
+  $("btnRefreshPeers").onclick=()=>{ sendSig({t:"ping"}); renderPeers(); toast("已刷新节点列表"); };
+  $("btnClearLog").onclick=()=>{$("log").textContent="";};
+  $("btnClearOut").onclick=()=>{$("execOut").textContent="（已清空）";};
+  $("btnSelfCheck").onclick=selfCheck;
+
+  $("btnExec").onclick=async()=>{
+    const cmd=$("exCmd").value.trim(); if(!cmd){ toast("请填命令"); return; }
+    const args=splitArgs($("exArgs").value.trim());
+    const to=Number($("exTimeout").value)||60;
+    const r=await doCall("exec",{cmd:cmd,args:args,timeout:to},to+5);
+    if(!r) return;
+    if(r.ok===false) showOut("exec 失败",r);
+    else showOut("exec 输出",r.p&&r.p.combined!==undefined?r.p.combined:r.p);
+  };
+  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=async()=>{
+    const q=b.dataset.quick;
+    if(q==="sysinfo"){ const r=await doCall("sysinfo",{}); if(r) showOut("系统信息",r); }
+    if(q==="ping"){ const r=await doCall("ping",{}); if(r) showOut("Ping",r); }
+    if(q==="list"){ $("filePath").value=$("filePath").value||"."; $("btnList").click(); }
+    if(q==="read"){ $("btnRead").click(); }
+  });
+  $("btnList").onclick=async()=>{ const r=await doCall("list",{path:$("filePath").value.trim()||"."}); if(r) showOut("列目录",r); };
+  $("btnRead").onclick=async()=>{ const r=await doCall("read",{path:$("filePath").value.trim()}); if(r) showOut("读文件",r); };
+  $("btnWrite").onclick=async()=>{ const r=await doCall("write",{path:$("filePath").value.trim(),content:$("fileContent").value,append:$("fileAppend").checked}); if(r) showOut("写文件",r); };
+
+  $("btnCopyAgent").onclick=()=>copy($("agentCmd").value);
+  $("memberPlat").onchange=renderAgentCmd;
+  $("btnCopyVnet").onclick=()=>copy($("vCmd").value);
+  $("btnCopyVserver").onclick=()=>copy($("vServerCmd").value);
+  $("btnCopyAi").onclick=()=>copy($("aiCfg").value);
+  $("aiBin").oninput=renderAiCfg;
+  $("btnScrStart").onclick=startScreen;
+  $("btnScrStop").onclick=stopScreen;
+  $("btnScrFull").onclick=()=>{ const w=$("scrWrap"); if(document.fullscreenElement) document.exitFullscreen(); else w.requestFullscreen&&w.requestFullscreen(); };
+  bindScreenEvents();
+  ["vPlat","vIp","vMac","vServer","vToken","vMtu"].forEach(id=>$(id).oninput=renderVnetCmd);
+  $("vP2P").onchange=()=>{ if($("vP2P").checked){ $("vServer").value=S.cfg.signal||$("cfgSignal").value; } else { $("vServer").value=($("cfgSignal").value||S.cfg.signal||"").replace(/\/ws$/,"/vnet/ws"); } renderVnetCmd(); };
+  $("btnFillTs").onclick=()=>{
+    const ip=$("tsIp").value.trim(); if(!ip){ toast("先填 Tailscale IP"); return; }
+    $("cfgSignal").value="ws://"+ip+":7860/ws"; toast("已填入信令地址，去总览点连接"); showPanel("overview");
+  };
+  $("btnFillFreeServer").onclick=()=>{
+    $("cfgSignal").value="wss://vnet-console-free.dianee-vnet.workers.dev/ws";
+    $("cfgToken").value="d3616102c1f16d357048ae01";
+    $("vServer").value=$("vP2P").checked ? "wss://vnet-console-free.dianee-vnet.workers.dev/ws" : "wss://vnet-console-free.dianee-vnet.workers.dev/vnet/ws";
+    $("vToken").value="d3616102c1f16d357048ae01";
+    readCfgInputs(); saveCfg(); renderVnetCmd();
+    toast("已填入免费公网服务器，点连接即可");
+  };
+  $("btnFillHF").onclick=()=>{
+    let host=$("hfHost").value.trim().replace(/^wss?:\/\//i,"").replace(/\/.*$/,"");
+    if(!host){ toast("先填你的 HF Space 域名"); return; }
+    const tok=$("hfToken").value.trim()||S.cfg.token;
+    $("cfgSignal").value="wss://"+host+"/ws";
+    $("cfgToken").value=tok;
+    $("vServer").value="wss://"+host+($("vP2P").checked?"/ws":"/vnet/ws");
+    $("vToken").value=tok;
+    readCfgInputs(); saveCfg(); renderVnetCmd();
+    toast("已填入 HF 公共节点，回总览点连接");
+    showPanel("overview");
+  };
+  $("goLocal").onclick=()=>{
+    showPanel("server");
+    if(isWinApp){ const b=$("btnWinSrv"); if(b){ b.scrollIntoView({block:"center"}); b.click(); } }
+    else if(window.PLAT==="android"){ toast("手机版用公网服务器：总览页点“一键填入免费公网服务器”"); }
+    else { toast("双击“启动本机服务器.command”"); }
+  };
+  $("goTailscale").onclick=()=>{ showPanel("server"); $("tsIp").focus(); };
+  $("goHF").onclick=()=>{ showPanel("server"); setTimeout(()=>{ const el=document.getElementById("hfNodeCard"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); },50); };
+
+  // ---------- 局域网扫描成员（主任主动扫 IP） ----------
+  // 传输抽象：软件外壳走本地 HTTP；安卓走 JS bridge；纯浏览器提示不支持
+  async function lanScanCall(){
+    const sh=window.__SHELL__||{};
+    if(sh.app && (window.PLAT==="windows"||window.PLAT==="mac")){
+      const r=await (await fetch("/api/lan/scan",{cache:"no-store"})).json();
+      if(!r.ok) throw new Error(r.error||"扫描失败");
+      return r;
+    }
+    if(sh.bridge && typeof sh.bridge.scan==="function"){
+      const r=sh.bridge.scan();
+      if(!r.ok) throw new Error(r.error||"扫描失败");
+      return r;
+    }
+    throw new Error("纯浏览器不支持局域网扫描，请用软件版（exe / app / apk）");
+  }
+  async function lanJoinCall(ip,sig,tok){
+    const sh=window.__SHELL__||{};
+    if(sh.app && (window.PLAT==="windows"||window.PLAT==="mac")){
+      const body=new URLSearchParams({ip,signal:sig,token:tok});
+      const r=await (await fetch("/api/lan/join",{method:"POST",body})).json();
+      if(!r.ok) throw new Error(r.error||"认领失败");
+      return r;
+    }
+    if(sh.bridge && typeof sh.bridge.join==="function"){
+      const r=sh.bridge.join(ip,sig,tok);
+      if(!r.ok) throw new Error(r.error||"认领失败");
+      return r;
+    }
+    throw new Error("纯浏览器不支持局域网认领");
+  }
+  function renderLanList(res){
+    const box=$("lanScanResult");
+    const peers=res.peers||[];
+    let h='<div class="hint" style="margin-bottom:6px">本机网段 '+esc(res.lan||"?")+' · 扫到 '+peers.length+' 个成员</div>';
+    if(!peers.length){
+      h+='<div class="note">没扫到成员。确认：① 成员电脑和你在同一 WiFi；② 成员已运行被控端；③ Windows 防火墙放行 7862 端口。也可让成员按“在线节点”页的命令启动。</div>';
+    }else{
+      h+='<table><thead><tr><th>名字</th><th>系统</th><th>IP</th><th>角色</th><th>操作</th></tr></thead><tbody>';
+      peers.forEach((p,i)=>{
+        h+='<tr><td>'+esc(p.name)+'</td><td>'+esc(p.os)+'</td><td class="mono">'+esc(p.ip)+'</td><td>'+esc(p.role)+'</td>'
+          +'<td><button class="btn sm" data-lanidx="'+i+'">连接</button></td></tr>';
+      });
+      h+='</tbody></table>';
+    }
+    box.innerHTML=h;
+    box.querySelectorAll("button[data-lanidx]").forEach(b=>{
+      b.onclick=()=>{
+        const p=peers[+b.getAttribute("data-lanidx")];
+        lanConnectPeer(p);
+      };
+    });
+  }
+  async function lanConnectPeer(p){
+    // 用成员的 signal+token 填进本机配置并连接；成员已在同网段，WebRTC 会走局域网直连
+    $("cfgSignal").value=p.signal||"";
+    $("cfgToken").value=p.token||"";
+    readCfgInputs(); saveCfg();
+    toast("已填入成员「"+p.name+"」的信号 "+p.signal+" · 正在连接");
+    showPanel("overview");
+    connect();
+    // 若本机已起服务器，顺手把成员认领过来（让成员也连到本机 signal，形成闭环）
+    if((window.PLAT==="windows"||window.PLAT==="mac") && (window.__SHELL__||{}).app){
+      try{
+        const st=await (await fetch("/api/srv/status")).json();
+        if(st.server && st.token){ await lanJoinCall(p.ip, "ws://"+st.lan+":7860/ws", st.token); toast("已让「"+p.name+"」改连到你的本机服务器"); }
+      }catch(e){ /* 认领失败不影响主任自己连成员 */ }
+    }
+  }
+  if($("btnLanScan")) $("btnLanScan").onclick=async()=>{
+    const hint=$("lanScanHint"); hint.textContent="扫描中（约 2 秒）…";
+    try{
+      const res=await lanScanCall();
+      hint.textContent="完成"; renderLanList(res);
+      toast("局域网扫描完成，找到 "+((res.peers||[]).length)+" 个成员");
+    }catch(e){ hint.textContent="失败"; $("lanScanResult").innerHTML='<div class="note warn">'+esc(e.message)+'</div>'; toast("扫描失败："+e.message); }
+  };
+
+  // ---------- 平台适配（桌面版 / 手机版 / 网页） ----------
+  const SHELL=window.__SHELL__||{};
+  const isWinApp = window.PLAT==="windows" && SHELL.app;
+  if(window.PLAT==="windows"){
+    if($("memberPlat")) $("memberPlat").value="windows-amd64.exe";
+    if($("vPlat")) $("vPlat").value="windows-amd64.exe";
+    if($("aiBin") && !$("aiBin").value) $("aiBin").value="C:\\VnetConsole\\bin\\controlnet.exe";
+  }
+  if(window.PLAT==="android" && $("aiBin") && !$("aiBin").value){
+    $("aiBin").value="/data/data/com.termux/files/home/controlnet";
+  }
+  if(isWinApp){
+    if($("localTip")) $("localTip").textContent="这台电脑点了下面“启动本机服务器”就能立刻用，别的电脑在同一 WiFi 填上面的局域网地址即可。";
+    const sec=document.getElementById("p-server");
+    const card=document.createElement("div");
+    card.className="card flash";
+    card.innerHTML='<h3 style="margin-top:0">一键启动本机服务器（Windows 版内置）</h3>'
+      +'<div class="note">这台电脑自己当服务器：程序自带信令（:7860）和 vnet 中继（:7861），同一 WiFi 的电脑/手机直接连，不依赖任何第三方。</div>'
+      +'<div class="row"><button class="btn sm" id="btnWinSrv">启动本机服务器</button>'
+      +'<button class="btn sm ghost" id="btnWinSrvStop">停止</button>'
+      +'<button class="btn sm" id="btnWinAgent">让这台电脑可被远程控制</button></div>'
+      +'<div class="hint" id="winSrvOut" style="margin-top:8px">未启动</div>'
+      +'<div class="note">「让这台电脑可被远程控制」= 在本机后台跑 controlnet agent；跑起来后，主任在“远程控制/屏幕控制”里就能选到这台电脑。</div>';
+    sec.insertBefore(card, sec.querySelector(".card"));
+    const out=()=>$("winSrvOut");
+    $("btnWinSrv").onclick=async()=>{
+      out().textContent="启动中…";
+      try{
+        const r=await (await fetch("/api/srv/start",{method:"POST"})).json();
+        if(!r.ok){ out().textContent="失败："+(r.error||"未知错误"); return; }
+        $("cfgSignal").value=r.signal; $("cfgToken").value=r.token;
+        $("vServer").value=r.signal; $("vToken").value=r.token;
+        if(r.bin && $("aiBin")) $("aiBin").value=r.bin;
+        readCfgInputs(); saveCfg(); renderVnetCmd(); renderAiCfg();
+        out().innerHTML="已启动 ✅ 本机 <code>"+r.local+"</code><br>局域网 <code>"+r.signal+"</code> · 中继 <code>"+r.vnet+"</code><br>token <code>"+r.token+"</code>（已自动填到总览页，回去点连接）";
+        toast("本机服务器已启动");
+      }catch(e){ out().textContent="失败："+e.message; }
+    };
+    $("btnWinSrvStop").onclick=async()=>{ try{ await fetch("/api/srv/stop",{method:"POST"}); }catch(e){} out().textContent="已停止"; toast("已停止本机服务器"); };
+    $("btnWinAgent").onclick=async()=>{
+      readCfgInputs();
+      if(!S.cfg.signal||!S.cfg.token){ toast("先去总览填/连服务器"); return; }
+      out().textContent="正在把这台电脑加入网络…";
+      const q=new URLSearchParams({signal:S.cfg.signal,token:S.cfg.token,name:S.cfg.name||"Windows 电脑"});
+      try{
+        const r=await (await fetch("/api/agent/start",{method:"POST",body:q})).json();
+        out().textContent=r.ok?("已加入 ✅ 这台电脑叫「"+r.name+"」，在“在线节点”里能看到，也能被远程控制和看屏幕"):("失败："+r.error);
+      }catch(e){ out().textContent="失败："+e.message; }
+    };
+  }
+  if(window.PLAT==="android"){
+    const sec=document.getElementById("p-server");
+    const card=document.createElement("div");
+    card.className="card";
+    card.innerHTML='<h3 style="margin-top:0">手机版怎么用</h3>'
+      +'<div class="note">手机直接连<b>公网服务器</b>最省事：总览页点「一键填入免费公网服务器」→ 连接。<br>'
+      +'手机可以当<b>控制端</b>：看远程电脑画面、发命令、管节点。手机自己当被控端要额外装 Termux 跑 controlnet（系统限制，APP 内暂不内置）。</div>'
+      +'<div class="row"><button class="btn sm" id="btnFillFree2">填入免费公网服务器</button></div>';
+    sec.insertBefore(card, sec.querySelector(".card"));
+    $("btnFillFree2").onclick=()=>$("btnFillFreeServer").click();
+    if($("localTip")) $("localTip").textContent="手机不需要当服务器：直接连公网地址即可，关掉软件也不会影响别人。";
+    // 手机上没有 .command，改写首页第一张卡片的说明
+    const gl=$("goLocal");
+    if(gl){
+      const b=gl.querySelector("b"), s2=gl.querySelector("b + span");
+      if(b) b.textContent="1. 直接用公网服务器";
+      if(s2) s2.textContent="手机点这个最快：手机不跑服务器，直接连公网";
+    }
+  }
+
+  loadCfg(); syncCfgInputs(); setRole(S.role); renderAgentCmd(); renderVnetCmd(); renderAiCfg();
+  log("虚拟网总控台已加载。服务器没好？去“总览”看三条路。");
+  // 调试/自动化接口
+  window.__console={showPanel,connect,disconnect,startScreen,stopScreen,scrFillTargets,state:S,scr:SCR};
+})();
+</script>
+</body>
+</html>

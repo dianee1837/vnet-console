@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码同步站</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#171e2e; --panel2:#1d2740; --line:#2b3752;
+    --txt:#e6ecf7; --muted:#93a2bd; --accent:#5b8cff; --accent2:#3d6fe0;
+    --ok:#2fbf71; --warn:#e0a83b; --danger:#e05a5a;
+    --super:#f0c04a; --admin:#5b8cff; --viewer:#7d8aa3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5}
+  button{font-family:inherit;cursor:pointer}
+  .hidden{display:none !important}
+  a{color:var(--accent)}
+
+  /* ---------- 登录 / 配置 屏幕 ---------- */
+  #gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:100%;max-width:440px;padding:30px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  .card h1{margin:0 0 6px;font-size:22px}
+  .card .sub{color:var(--muted);margin:0 0 22px;font-size:13px}
+  .field{margin-bottom:14px}
+  .field label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+  input,textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:10px 12px;font-size:14px;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-weight:600;font-size:14px}
+  .btn:hover{background:var(--accent2)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+  .btn.ghost:hover{border-color:var(--accent)}
+  .btn.sm{padding:6px 11px;font-size:12px}
+  .btn.danger{background:var(--danger)}
+  .btn.ok{background:var(--ok)}
+  .msg{margin-top:12px;font-size:13px;min-height:18px}
+  .msg.err{color:var(--danger)} .msg.ok{color:var(--ok)} .msg.info{color:var(--muted)}
+  .tabs{display:flex;gap:6px;margin-bottom:18px}
+  .tabs button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--muted);padding:8px;border-radius:8px}
+  .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .steps{color:var(--muted);font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:18px}
+  .steps b{color:var(--txt)}
+  .steps ol{margin:8px 0 0;padding-left:20px} .steps li{margin:3px 0}
+
+  /* ---------- 主界面 ---------- */
+  #app{display:flex;flex-direction:column;min-height:100vh}
+  header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header .logo{font-weight:700;font-size:16px}
+  header .spacer{flex:1}
+  .badge{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700}
+  .badge.superadmin{background:rgba(240,192,74,.15);color:var(--super);border:1px solid rgba(240,192,74,.4)}
+  .badge.admin{background:rgba(91,140,255,.15);color:var(--admin);border:1px solid rgba(91,140,255,.4)}
+  .badge.viewer{background:rgba(125,138,163,.15);color:var(--viewer);border:1px solid rgba(125,138,163,.4)}
+  header .who{color:var(--muted);font-size:12px}
+
+  .tabs-main{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .tabs-main button{background:none;border:none;color:var(--muted);padding:12px 14px;border-bottom:2px solid transparent;font-size:14px}
+  .tabs-main button.on{color:var(--txt);border-bottom-color:var(--accent)}
+
+  main{flex:1;display:flex;min-height:0}
+  .sidebar{width:280px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
+  .sidebar .hd{padding:14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .sidebar .hd b{flex:1}
+  .doclist{flex:1;overflow:auto;padding:8px}
+  .docitem{padding:10px 12px;border-radius:8px;cursor:pointer;margin-bottom:4px;border:1px solid transparent}
+  .docitem:hover{background:var(--panel2)}
+  .docitem.on{background:var(--panel2);border-color:var(--accent)}
+  .docitem .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .docitem .m{color:var(--muted);font-size:11px;margin-top:2px}
+
+  .editor{flex:1;display:flex;flex-direction:column;min-width:0}
+  .editor .bar{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .editor .bar .title{font-weight:700;font-size:15px;margin-right:auto}
+  .editor textarea{flex:1;border:none;border-radius:0;resize:none;padding:16px;font-family:"SF Mono",Consolas,"Courier New",monospace;font-size:13px;line-height:1.6;background:var(--bg)}
+  .editor textarea:focus{border:none}
+  .viewer-note{background:rgba(224,168,59,.1);border:1px solid rgba(224,168,59,.35);color:var(--warn);padding:8px 16px;font-size:12px}
+
+  /* 用户管理 */
+  #userPanel{padding:22px;max-width:900px;width:100%;margin:0 auto}
+  #userPanel h2{margin:0 0 4px}
+  #userPanel .desc{color:var(--muted);margin:0 0 18px;font-size:13px}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);font-size:13px}
+  th{color:var(--muted);font-weight:600;background:var(--panel2)}
+  tr:last-child td{border-bottom:none}
+  td select{width:auto;padding:5px 8px;font-size:12px}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:11px 18px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:99;font-size:13px}
+  .empty{padding:40px;text-align:center;color:var(--muted)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ============ 配置 / 登录 屏幕 ============ -->
+<div id="gate">
+  <!-- 配置向导 -->
+  <div class="card" id="cfgCard">
+    <h1>代码同步站 · 首次配置</h1>
+    <p class="sub">填入你自己 Supabase 项目的两个参数，只需一次。</p>
+    <div class="steps">
+      <b>怎么拿到这两个参数？</b>
+      <ol>
+        <li>去 supabase.com 免费注册并新建一个项目</li>
+        <li>项目里打开 <b>SQL Editor</b>，把 <b>setup.sql</b> 全部粘贴运行一次</li>
+        <li>Authentication → Providers → Email，关掉 <b>Confirm email</b></li>
+        <li>Project Settings → API，复制 <b>Project URL</b> 和 <b>anon public</b> key，填到下面</li>
+      </ol>
+    </div>
+    <div class="field"><label>Project URL</label><input id="cfgUrl" placeholder="https://xxxx.supabase.co"></div>
+    <div class="field"><label>anon public key</label><input id="cfgKey" placeholder="eyJhbGciOi..."></div>
+    <button class="btn" id="cfgSave" style="width:100%">保存配置</button>
+    <div class="msg" id="cfgMsg"></div>
+    <div id="shareBox" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+      <div style="color:var(--muted);font-size:12px;margin-bottom:8px">把下面这条链接发给朋友，他打开就自动配好，只需注册登录：</div>
+      <textarea id="shareLink" readonly rows="3" style="font-size:11px"></textarea>
+      <button class="btn ghost sm" id="copyShare" style="margin-top:8px">复制分享链接</button>
+    </div>
+    <button class="btn hidden" id="cfgToLogin" style="width:100%;margin-top:14px">进入登录</button>
+  </div>
+
+  <!-- 登录 / 注册 -->
+  <div class="card hidden" id="authCard">
+    <h1>代码同步站</h1>
+    <p class="sub">邮箱密码登录，无需验证码。</p>
+    <div class="tabs">
+      <button id="tabLogin" class="on">登录</button>
+      <button id="tabSignup">注册</button>
+    </div>
+    <div class="field"><label>邮箱</label><input id="authEmail" type="email" placeholder="you@example.com"></div>
+    <div class="field"><label>密码</label><input id="authPass" type="password" placeholder="至少 6 位"></div>
+    <button class="btn" id="authGo" style="width:100%">登录</button>
+    <div class="msg" id="authMsg"></div>
+    <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+      <button class="btn ghost sm" id="reconfig">重新配置 Supabase</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 主界面 ============ -->
+<div id="app" class="hidden">
+  <header>
+    <span class="logo">📦 代码同步站</span>
+    <span class="spacer"></span>
+    <span class="who" id="who"></span>
+    <span class="badge" id="roleBadge"></span>
+    <button class="btn ghost sm" id="logoutBtn">退出</button>
+  </header>
+  <div class="tabs-main">
+    <button id="tabDocs" class="on">代码文档</button>
+    <button id="tabUsers" class="hidden">用户管理</button>
+  </div>
+
+  <!-- 代码文档视图 -->
+  <main id="docsView">
+    <div class="sidebar">
+      <div class="hd"><b>文档列表</b><button class="btn sm" id="newDocBtn">＋ 新建</button></div>
+      <div class="doclist" id="docList"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="editor">
+      <div class="viewer-note hidden" id="viewerNote">只读模式：你是非管理端，可以查看和复制代码，但不能修改。</div>
+      <div class="bar" id="editBar">
+        <span class="title" id="docTitle">未选择文档</span>
+        <button class="btn sm" id="copyBtn">复制代码</button>
+        <button class="btn ok sm hidden" id="saveBtn">保存</button>
+        <button class="btn danger sm hidden" id="delBtn">删除</button>
+      </div>
+      <textarea id="codeArea" spellcheck="false" placeholder="从左侧选择一个文档，或点「新建」创建代码文档"></textarea>
+    </div>
+  </main>
+
+  <!-- 用户管理视图 -->
+  <div id="userPanel" class="hidden">
+    <h2>用户管理</h2>
+    <p class="desc">只有最高管理员能看到这一页。设置为管理端后，对方刷新页面即可获得编辑权限。</p>
+    <table>
+      <thead><tr><th>邮箱</th><th>角色</th><th>注册时间</th></tr></thead>
+      <tbody id="userRows"><tr><td colspan="3">加载中…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 小工具 ----------
+  const $ = (id) => document.getElementById(id);
+  let toastTimer = 0;
+  function toast(msg){
+    const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), 2600);
+  }
+  function b64encode(str){ return btoa(unescape(encodeURIComponent(str))); }
+  function b64decode(str){ return decodeURIComponent(escape(atob(str))); }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function fmtTime(s){ if(!s) return ""; try { const d=new Date(s); return d.toLocaleString("zh-CN",{hour12:false}); } catch(e){ return s; } }
+
+  // ---------- 配置：URL hash 优先，其次 localStorage ----------
+  const LS_KEY = "codesync_cfg";
+  let cfg = null;
+
+  function readHashConfig(){
+    try {
+      const h = location.hash || "";
+      const m = h.match(/#cfg=([^&]+)/);
+      if (m) return JSON.parse(b64decode(decodeURIComponent(m[1])));
+    } catch(e){}
+    return null;
+  }
+  function loadConfig(){
+    const fromHash = readHashConfig();
+    if (fromHash && fromHash.url && fromHash.key){
+      cfg = fromHash;
+      try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch(e){}
+      history.replaceState(null, "", location.pathname + location.search); // 清掉 hash，避免链接里裸奔 key
+      return;
+    }
+    try { cfg = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch(e){ cfg = null; }
+  }
+
+  // ---------- Supabase 客户端 ----------
+  let sb = null;
+  let currentUser = null;
+  let myRole = "viewer";
+  let docs = [];
+  let currentDocId = null;
+
+  function initSupabase(){
+    if (!window.supabase || !window.supabase.createClient){
+      $("cfgMsg").className = "msg err";
+      $("cfgMsg").textContent = "组件库没加载出来，请检查网络后刷新页面。";
+      return false;
+    }
+    sb = window.supabase.createClient(cfg.url, cfg.key);
+    return true;
+  }
+
+  // ---------- 屏幕切换 ----------
+  function showGate(which){
+    $("gate").classList.remove("hidden");
+    $("app").classList.add("hidden");
+    $("cfgCard").classList.toggle("hidden", which !== "cfg");
+    $("authCard").classList.toggle("hidden", which !== "auth");
+  }
+  function showApp(){
+    $("gate").classList.add("hidden");
+    $("app").classList.remove("hidden");
+  }
+
+  // ---------- 启动流程 ----------
+  async function boot(){
+    loadConfig();
+    if (!cfg){ showGate("cfg"); return; }
+    if (!initSupabase()) return;
+    const { data, error } = await sb.auth.getSession();
+    if (error || !data.session){ showGate("auth"); return; }
+    await enterApp(data.session.user);
+  }
+
+  // ---------- 登录 / 注册 ----------
+  let authMode = "login";
+  function setAuthMode(mode){
+    authMode = mode;
+    $("tabLogin").classList.toggle("on", mode === "login");
+    $("tabSignup").classList.toggle("on", mode === "signup");
+    $("authGo").textContent = mode === "login" ? "登录" : "注册";
+    $("authMsg").textContent = "";
+  }
+
+  async function doAuth(){
+    const email = $("authEmail").value.trim();
+    const pass = $("authPass").value;
+    const msg = $("authMsg");
+    msg.className = "msg info"; msg.textContent = "请稍候…";
+    $("authGo").disabled = true;
+    try {
+      if (authMode === "signup"){
+        const { data, error } = await sb.auth.signUp({ email, password: pass });
+        if (error) throw error;
+        if (data.session){ // 关闭了邮箱确认 → 直接登录
+          await enterApp(data.session.user);
+        } else {
+          msg.className = "msg ok";
+          msg.textContent = "注册成功！但你的项目似乎还要求邮箱确认，请去 Supabase → Authentication → Providers → Email 关掉 Confirm email，然后重新注册或登录。";
+        }
+      } else {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+        if (error) throw error;
+        await enterApp(data.user);
+      }
+    } catch(e){
+      msg.className = "msg err";
+      msg.textContent = friendlyAuthError(e);
+    } finally {
+      $("authGo").disabled = false;
+    }
+  }
+
+  function friendlyAuthError(e){
+    const m = String(e && e.message || e);
+    if (/Invalid login/i.test(m)) return "邮箱或密码不对。";
+    if (/User already registered/i.test(m)) return "这个邮箱已经注册过了，请直接登录。";
+    if (/Password should be/i.test(m)) return "密码太短了，请至少 6 位。";
+    if (/email not confirmed/i.test(m)) return "邮箱还没确认，请在 Supabase 里关掉 Confirm email。";
+    if (/fetch|network|Failed to fetch/i.test(m)) return "连不上 Supabase，请检查网络，或确认 Project URL 填对了。";
+    return "出错了：" + m;
+  }
+
+  // ---------- 进入主界面 ----------
+  async function enterApp(user){
+    currentUser = user;
+    const { data, error } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    myRole = (data && data.role) || "viewer";
+    if (error) console.warn("读取角色失败", error);
+
+    $("who").textContent = user.email || "";
+    const badge = $("roleBadge");
+    badge.className = "badge " + myRole;
+    badge.textContent = ({superadmin:"最高管理员", admin:"管理端", viewer:"非管理端"})[myRole] || myRole;
+
+    const canEdit = (myRole === "admin" || myRole === "superadmin");
+    $("tabUsers").classList.toggle("hidden", myRole !== "superadmin");
+    $("viewerNote").classList.toggle("hidden", canEdit);
+    $("newDocBtn").classList.toggle("hidden", !canEdit);
+    $("saveBtn").classList.toggle("hidden", !canEdit);
+    $("delBtn").classList.toggle("hidden", !canEdit);
+    $("codeArea").readOnly = !canEdit;
+
+    showApp();
+    switchTab("docs");
+    await Promise.all([loadDocs(), ...(myRole === "superadmin" ? [loadUsers()] : [])]);
+  }
+
+  function switchTab(tab){
+    $("tabDocs").classList.toggle("on", tab === "docs");
+    $("tabUsers").classList.toggle("on", tab === "users");
+    $("docsView").classList.toggle("hidden", tab !== "docs");
+    $("userPanel").classList.toggle("hidden", tab !== "users");
+  }
+
+  // ---------- 代码文档 ----------
+  async function loadDocs(){
+    const list = $("docList");
+    list.innerHTML = '<div class="empty"><span class="spin"></span> 拉取最新代码…</div>';
+    const { data, error } = await sb.from("code_docs").select("*").order("updated_at", { ascending: false });
+    if (error){ list.innerHTML = '<div class="empty">加载失败：' + esc(error.message) + '</div>'; return; }
+    docs = data || [];
+    if (!docs.length){ list.innerHTML = '<div class="empty">还没有代码文档。<br>管理端点「＋ 新建」放一份进来。</div>'; return; }
+    // 保留当前选中，否则选第一个
+    if (!docs.some(d => d.id === currentDocId)) currentDocId = docs[0].id;
+    renderDocList();
+    selectDoc(currentDocId);
+  }
+
+  function renderDocList(){
+    const list = $("docList");
+    list.innerHTML = docs.map(d =>
+      '<div class="docitem ' + (d.id === currentDocId ? "on" : "") + '" data-id="' + d.id + '">' +
+        '<div class="t">' + esc(d.title || "未命名") + '</div>' +
+        '<div class="m">' + esc(fmtTime(d.updated_at)) + '</div>' +
+      '</div>'
+    ).join("");
+    list.querySelectorAll(".docitem").forEach(el => {
+      el.addEventListener("click", () => selectDoc(Number(el.dataset.id)));
+    });
+  }
+
+  function selectDoc(id){
+    currentDocId = id;
+    const d = docs.find(x => x.id === id);
+    $("docTitle").textContent = d ? d.title : "未选择文档";
+    $("codeArea").value = d ? d.content : "";
+    renderDocList();
+  }
+
+  async function newDoc(){
+    const title = prompt("新文档名称：", "未命名代码");
+    if (!title) return;
+    const { data, error } = await sb.from("code_docs")
+      .insert({ title: title, content: "", updated_by: currentUser.id })
+      .select().single();
+    if (error){ toast("创建失败：" + error.message); return; }
+    toast("已创建");
+    await loadDocs();
+    selectDoc(data.id);
+    setTimeout(() => $("codeArea").focus(), 100);
+  }
+
+  async function saveDoc(){
+    if (!currentDocId) return;
+    const { error } = await sb.from("code_docs").update({
+      content: $("codeArea").value,
+      updated_at: new Date().toISOString(),
+      updated_by: currentUser.id
+    }).eq("id", currentDocId);
+    if (error){ toast("保存失败：" + error.message); return; }
+    toast("已保存到云端");
+    await loadDocs();
+  }
+
+  async function delDoc(){
+    if (!currentDocId) return;
+    if (!confirm("确定删除这个代码文档？此操作不可撤销。")) return;
+    const { error } = await sb.from("code_docs").delete().eq("id", currentDocId);
+    if (error){ toast("删除失败：" + error.message); return; }
+    toast("已删除");
+    currentDocId = null;
+    await loadDocs();
+  }
+
+  async function copyCode(){
+    const text = $("codeArea").value;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("代码已复制");
+    } catch(e){
+      $("codeArea").select();
+      try { document.execCommand("copy"); toast("代码已复制"); }
+      catch(e2){ toast("复制失败，请手动全选复制"); }
+    }
+  }
+
+  // ---------- 用户管理（仅最高管理员） ----------
+  async function loadUsers(){
+    const body = $("userRows");
+    const { data, error } = await sb.from("profiles").select("id,email,role,created_at").order("created_at", { ascending: true });
+    if (error){ body.innerHTML = '<tr><td colspan="3">加载失败：' + esc(error.message) + '</td></tr>'; return; }
+    body.innerHTML = (data || []).map(u =>
+      '<tr>' +
+        '<td>' + esc(u.email || "(无邮箱)") + '</td>' +
+        '<td><select data-uid="' + esc(u.id) + '">' +
+          ['superadmin','admin','viewer'].map(r =>
+            '<option value="' + r + '" ' + (u.role === r ? "selected" : "") + '>' +
+            ({superadmin:"最高管理员",admin:"管理端",viewer:"非管理端"})[r] + '</option>'
+          ).join("") +
+        '</select></td>' +
+        '<td>' + esc(fmtTime(u.created_at)) + '</td>' +
+      '</tr>'
+    ).join("");
+    body.querySelectorAll("select").forEach(sel => {
+      sel.addEventListener("change", async () => {
+        const { error } = await sb.from("profiles").update({ role: sel.value }).eq("id", sel.dataset.uid);
+        if (error){ toast("修改失败：" + error.message); return; }
+        toast("角色已更新（对方刷新后生效）");
+      });
+    });
+  }
+
+  // ---------- 事件绑定 ----------
+  $("cfgSave").addEventListener("click", () => {
+    const url = $("cfgUrl").value.trim().replace(/\/+$/, "");
+    const key = $("cfgKey").value.trim();
+    const msg = $("cfgMsg");
+    if (!/^https:\/\/.+\.supabase\.co$/i.test(url)){ msg.className="msg err"; msg.textContent="URL 格式不对，应形如 https://xxxx.supabase.co"; return; }
+    if (key.length < 20){ msg.className="msg err"; msg.textContent="anon key 看起来不对，请复制完整内容。"; return; }
+    cfg = { url, key };
+    try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch(e){}
+    msg.className="msg ok"; msg.textContent="配置已保存。";
+    // 生成分享链接：朋友打开即自动配好。基准网址去掉 hash。
+    const base = location.href.split("#")[0];
+    const payload = b64encode(JSON.stringify(cfg));
+    $("shareLink").value = base + "#cfg=" + encodeURIComponent(payload);
+    $("shareBox").classList.remove("hidden");
+    $("cfgToLogin").classList.remove("hidden");
+    initSupabase();
+  });
+
+  $("cfgToLogin").addEventListener("click", () => showGate("auth"));
+
+  $("copyShare").addEventListener("click", async () => {
+    const v = $("shareLink").value;
+    try { await navigator.clipboard.writeText(v); toast("分享链接已复制"); }
+    catch(e){ $("shareLink").select(); try{ document.execCommand("copy"); toast("分享链接已复制"); }catch(e2){ toast("请手动复制"); } }
+  });
+
+  $("tabLogin").addEventListener("click", () => setAuthMode("login"));
+  $("tabSignup").addEventListener("click", () => setAuthMode("signup"));
+  $("authGo").addEventListener("click", doAuth);
+  $("authEmail").addEventListener("keydown", e => { if(e.key==="Enter") $("authPass").focus(); });
+  $("authPass").addEventListener("keydown", e => { if(e.key==="Enter") doAuth(); });
+
+  $("reconfig").addEventListener("click", () => {
+    $("cfgUrl").value = cfg ? cfg.url : "";
+    $("cfgKey").value = cfg ? cfg.key : "";
+    showGate("cfg");
+  });
+
+  $("logoutBtn").addEventListener("click", async () => {
+    await sb.auth.signOut();
+    currentUser = null; docs = []; currentDocId = null;
+    showGate("auth");
+  });
+
+  $("tabDocs").addEventListener("click", () => switchTab("docs"));
+  $("tabUsers").addEventListener("click", () => { switchTab("users"); loadUsers(); });
+  $("newDocBtn").addEventListener("click", newDoc);
+  $("saveBtn").addEventListener("click", saveDoc);
+  $("delBtn").addEventListener("click", delDoc);
+  $("copyBtn").addEventListener("click", copyCode);
+
+  // 退出登录时若改了未保存内容，给个提醒
+  window.addEventListener("beforeunload", e => {
+    // 不做强制拦截，避免刷新也弹窗；保存靠手动点。
+  });
+
+  // 认证状态变化： token 过期时自动回登录页
+  boot().then(() => {
+    if (sb) sb.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT"){
+        currentUser = null; showGate("auth");
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

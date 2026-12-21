@@ -1,0 +1,13 @@
+name = "vnet-console-free"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[durable_objects]
+bindings = [
+  { name = "SIGNAL", class_name = "SignalRoom" },
+  { name = "VNET", class_name = "VnetRoom" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SignalRoom", "VnetRoom"]
