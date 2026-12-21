@@ -1,28 +1,51 @@
-# 虚拟网总控台 — 云空间仓库
+# GitHub MCP（云空间连接器）
 
-这是你的云空间，存放虚拟网总控台的全部源码与产物。AI 助手通过 GitHub 连接器读写这里的文件。
+让 AI 通过 MCP 直接读写你的 GitHub 云空间。token 由 `gh` 管理，不写明文进配置。
 
-## 目录结构
+## 一次性准备：登录 GitHub
 
-- `dist/` — 可直接安装的三端产物（Windows exe / macOS app / Android apk / 使用说明）
-- `总控台/` — 主界面 index.html、Cloudflare Worker 服务器、各部署脚本
-- `controlnet/` — 远程控制核心（信令、RPC、MCP、屏幕控制、局域网发现）
-- `vnet/` — 虚拟网（二层 TAP / 三层 utun、P2P 打洞）
-- `shells/` — Windows / Android 外壳源码
-- `code-sync-app/` — 代码同步网页
+双击 `~/WorkBuddy/云空间交付/①登录GitHub.command`：
+1. 出现 "How would you like to proceed" → 直接回车（选第一项）
+2. 屏幕出现验证码 → 浏览器里登录 GitHub、粘贴验证码、授权
+3. 显示"登录成功"即可
 
-## 安全提示
+## 已注册到 WorkBuddy
 
-- `总控台/free-server/src/index.js` 里的 `DEFAULT_TOKEN` 已改成占位符 `REPLACE_ME_BEFORE_DEPLOY`。重新部署前请改成你自己的 token，或设环境变量 `VNET_TOKEN`。**不要提交真实 token。**
-- Android 签名密钥 `keystore.jks` 未上传（避免他人伪造你的 App）。需要重新打包 APK 时用你本地那份。
-- 这是云端**代码与产物**仓库，不是实时数据库；AI 通过连接器读写文件即可。
+`~/.workbuddy/mcp.json` 里已加入 `github-cloud`。重启 WorkBuddy 后在连接器里启用它（若提示"信任"新 server，点信任）。
 
-## AI 怎么调用（给助手看）
+## 给 TRAE / Cursor / Claude 用
 
-助手接入本仓库后，可直接用自然语言操作：
+在它们的 MCP 配置里加：
+```json
+"github-cloud": {
+  "type": "stdio",
+  "command": "/Users/brucehe/.workbuddy/binaries/python/versions/3.13.12/bin/python3",
+  "args": ["/Users/brucehe/WorkBuddy/2026-11-24-17-24-07/cloud-mcp/github_mcp.py"],
+  "env": {"GH_BIN": "/Users/brucehe/.local/bin/gh"}
+}
+```
 
-- 「读一下云空间里 controlnet/mcp.go 讲了什么」
-- 「把 dist/使用说明.txt 更新一下」
-- 「在云空间新建一个 xxx.md 记录这个方案」
+## 8 个工具
 
-对应的连接器工具：列出仓库、读文件、写/新建文件、建目录、提交。
+| 工具 | 作用 |
+|---|---|
+| `gh_status` | 查看登录状态 |
+| `gh_list_repos` | 列出你的仓库 |
+| `gh_list_dir` | 列仓库目录 |
+| `gh_read_file` | 读文件（自动解码） |
+| `gh_write_file` | 新建/更新文件（自动编码+sha） |
+| `gh_create_repo` | 建仓库 |
+| `gh_enable_pages` | 开 GitHub Pages |
+| `gh_api` | 原始 API 直通（兜底） |
+
+## 调用示例（对 AI 说）
+
+- 「用 GitHub 列出我的仓库」
+- 「读一下云空间里 controlnet/mcp.go」
+- 「在 xxx 仓库新建 方案.md，内容是……」
+- 「给我的 xxx 仓库开启 Pages」
+
+## 安全
+
+- token 存于 `gh`，不落明文到 mcp.json。
+- 上传仓库时 `free-server/src/index.js` 的 token 已换成占位符，重新部署前记得改回。
